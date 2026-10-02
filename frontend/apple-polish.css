@@ -1,0 +1,57 @@
+/* Apple-style polish layer (WWDC "Designing Fluid Interfaces", translated for the web).
+   Loaded last. Presentation only: no markup or behavior changes. */
+:root{--spring:cubic-bezier(.32,.72,0,1);--tap:cubic-bezier(.2,0,0,1);--mat-light:rgba(255,255,255,.72);--mat-side:rgba(244,244,250,.74)}
+html[data-theme=dark]{--mat-light:rgba(35,36,49,.72);--mat-side:rgba(28,29,40,.74)}
+
+/* Response: feedback on press, instantly; settle with a spring-like curve */
+button,a,summary,.source-card,.archive-row,.composer-surface,#research-settings-dialog .sources label{transition-timing-function:var(--spring)!important;transition-duration:240ms}
+button:not(:disabled):active,summary:active,.archive-row:active{transform:scale(.97)!important;transition-duration:80ms!important;transition-timing-function:var(--tap)!important}
+.examples button:not(:disabled):hover{transform:translateY(-2px)}
+.examples button:not(:disabled):active{transform:scale(.985)!important}
+
+/* Typography: tracking and leading follow size (tight when large, open when small) */
+.welcome h1{letter-spacing:-.035em!important;line-height:1.06!important;font-weight:680}
+.welcome>p:not(.eyebrow){line-height:1.55}
+aside h2{font-size:11px!important;font-weight:600!important;letter-spacing:.07em!important;line-height:16px!important;margin:28px 0 10px!important;color:var(--muted)!important}
+.eyebrow{letter-spacing:.09em!important;font-weight:600!important}
+small,.footnote,.disclaimer,aside p,.welcome+p{letter-spacing:.01em}
+body{line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* Materials: translucent sidebar and composer, deeper shadow on larger surfaces */
+body:not(.page)>aside{background:var(--mat-side)!important;-webkit-backdrop-filter:saturate(1.6) blur(24px);backdrop-filter:saturate(1.6) blur(24px)}
+.composer-surface{background:var(--mat-light)!important;-webkit-backdrop-filter:saturate(1.5) blur(20px);backdrop-filter:saturate(1.5) blur(20px);box-shadow:0 1px 2px rgba(18,18,43,.06),0 12px 32px -8px rgba(18,18,43,.16)!important}
+.composer-surface:focus-within{box-shadow:0 0 0 3px rgba(98,88,143,.18),0 16px 40px -8px rgba(18,18,43,.2)!important}
+header{border-bottom-color:transparent!important;box-shadow:0 1px 0 rgba(18,18,43,.05)}
+
+/* Materialize: dialogs arrive with scale and blur together, leave along the same path */
+@keyframes ap-in{from{opacity:0;transform:scale(.96) translateY(6px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes ap-out{from{opacity:1;transform:none;filter:none}to{opacity:0;transform:scale(.96) translateY(6px);filter:blur(6px)}}
+dialog[open],#research-settings-dialog[open]{animation:ap-in 320ms var(--spring)!important;transform-origin:50% 40%}
+dialog[open].is-closing,#research-settings-dialog[open].is-closing{animation:ap-out 180ms var(--spring) forwards!important}
+dialog::backdrop{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+
+/* Focus: visible, calm ring */
+:focus-visible{outline:2px solid rgba(98,88,143,.55)!important;outline-offset:2px}
+
+/* Accessibility */
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+ button:not(:disabled):active,.examples button:hover{transform:none!important}
+}
+@media (prefers-reduced-transparency:reduce){
+ body:not(.page)>aside,.composer-surface,header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ body:not(.page)>aside{background:#f4f4fa!important}.composer-surface{background:var(--ui-surface,#fff)!important}
+ html[data-theme=dark] body:not(.page)>aside{background:#1c1d28!important}
+}
+@media (prefers-contrast:more){
+ button,.source-card,.composer-surface,dialog,aside{border:1px solid currentColor!important}
+ :root{--muted:#3d4258}
+}
+
+/* Specificity fixes found in review */
+body:not(.page)>aside h2{font-size:11px!important;font-weight:600!important;letter-spacing:.07em!important;line-height:16px!important;margin:28px 0 10px!important;color:var(--muted)!important}
+.composer-meta{text-align:center!important}.composer-meta small{display:block;text-align:center!important;margin-inline:auto;padding-inline:16px}
+@media (max-width:640px){
+ header{padding-block:8px}
+ .welcome h1{letter-spacing:-.03em!important}
+}
