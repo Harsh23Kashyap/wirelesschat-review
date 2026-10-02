@@ -17,6 +17,14 @@ for p in fe.glob('*.html'):
     h=p.read_text()
     if marker in h and 'wirelessnerd.org' not in h:
         p.write_text(h.replace(marker,'<a href="contact.html">Contact</a>'+link+'</nav>'))
+try:
+    css=root/'frontend'/'apple-polish.css'
+    if css.exists():
+        (fe/'apple-polish.css').write_text(css.read_text())
+        ip=fe/'index.html'; ih=ip.read_text()
+        if 'apple-polish.css' not in ih:
+            ip.write_text(ih.replace('<link rel="stylesheet" href="style.css">','<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="apple-polish.css?v=2">',1))
+except Exception as e:print('apple-polish skipped',e)
 subprocess.check_call([sys.executable,"-m","pip","install","-q","-r",str(app/"requirements.txt")])
 sys.path.insert(0,str(app))
 runpy.run_path(str(app/'server.py'),run_name='__main__')
