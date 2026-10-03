@@ -1,0 +1,4 @@
+const root=document.documentElement;root.dataset.theme=localStorage.getItem('wirelesschat-theme')||localStorage.getItem('theme')||'light';
+const toggle=document.querySelector('#page-theme');toggle.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('wirelesschat-theme',root.dataset.theme)};
+for(const link of document.querySelectorAll('.site-nav a'))if(link.getAttribute('href')===location.pathname.split('/').pop())link.setAttribute('aria-current','page');
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.classList.add('in-view');observer.unobserve(e.target)}},{threshold:.08});for(const e of document.querySelectorAll('.feature-card,.about-story,.about-people,.about-principle,.editorial-end')){e.classList.add('reveal');observer.observe(e)}}
