@@ -33,6 +33,10 @@ try:
     old="p.used+' of '+p.limit+' review runs used'"
     if old in at: ap.write_text(at.replace(old,"p.used+' review runs used'",1))
 except Exception as e:print('cap removal skipped',e)
+try:
+    wp=app/'adapters'/'wireless.py'; wt=wp.read_text()
+    if "quote(question,safe='')" in wt: wp.write_text(wt.replace("quote(question,safe='')","quote(question.replace('/',' '),safe='')"))
+except Exception as e:print('slash fix skipped',e)
 subprocess.check_call([sys.executable,"-m","pip","install","-q","-r",str(app/"requirements.txt")])
 sys.path.insert(0,str(app))
 runpy.run_path(str(app/'server.py'),run_name='__main__')
