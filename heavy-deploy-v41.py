@@ -25,6 +25,14 @@ try:
         if 'apple-polish.css' not in ih:
             ip.write_text(ih.replace('<link rel="stylesheet" href="style.css">','<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="apple-polish.css?v=2">',1))
 except Exception as e:print('apple-polish skipped',e)
+try:
+    cp=app/'core.py'; ct=cp.read_text()
+    cap_line="if count>=cap:raise PermissionError('The preview research allowance has been reached.')"
+    if cap_line in ct: cp.write_text(ct.replace(cap_line,"pass",1))
+    ap=fe/'app.js'; at=ap.read_text()
+    old="p.used+' of '+p.limit+' review runs used'"
+    if old in at: ap.write_text(at.replace(old,"p.used+' review runs used'",1))
+except Exception as e:print('cap removal skipped',e)
 subprocess.check_call([sys.executable,"-m","pip","install","-q","-r",str(app/"requirements.txt")])
 sys.path.insert(0,str(app))
 runpy.run_path(str(app/'server.py'),run_name='__main__')
