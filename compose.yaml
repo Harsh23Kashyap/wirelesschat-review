@@ -1,0 +1,10 @@
+services:
+  wirelesschat:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - archive:/data
+    restart: unless-stopped
+volumes:
+  archive:
