@@ -1,0 +1,19 @@
+.source-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+.source-toolbar input,.source-toolbar select{padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-size:13px}
+.source-toolbar input{flex:1 1 160px;min-width:120px}
+.source-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.source-chip{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer}
+.source-chip[aria-pressed="true"]{background:#62588f;color:#fff;border-color:#62588f}
+.source-count{display:block;color:var(--muted);margin:0 0 8px}
+.source-group-head{grid-column:1/-1;margin:10px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.source-empty{grid-column:1/-1;color:var(--muted)}
+.source-card[hidden]{display:none!important}
+.ask-paper{margin-top:8px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;display:block}
+.ask-paper:hover{border-color:#a69bcc}
+.cite-pop{position:fixed;z-index:60;max-width:340px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #1a1a3a26;padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none}
+.cite-pop b{display:block;margin-bottom:3px}.cite-pop p{margin:6px 0 0}.cite-pop small{display:block;color:var(--muted)}.cite-pop-hint{margin-top:6px;font-size:11px}
+.regen-group{display:inline-flex;align-items:center;gap:6px;margin-left:4px}.regen-group small{color:var(--muted)}
+.archive-row .chat-sub{grid-column:2/-1;display:block;color:var(--muted);font-size:11.5px;line-height:1.4;padding:0 4px 6px 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.archive-row .rename-input{grid-column:2;width:100%;padding:6px 8px;border:1px solid #a69bcc;border-radius:8px;background:var(--paper);color:var(--ink);font-size:14px}
+.archive-row.pinned{background:#62588f12;border-radius:10px}
+.archive-row .pair-previews{grid-column:1/-1}
