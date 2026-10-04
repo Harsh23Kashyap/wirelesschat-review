@@ -153,3 +153,77 @@ let t=null;
 new MutationObserver(()=>{clearTimeout(t);t=setTimeout(scan,60)}).observe(document.getElementById('thread'),{childList:true,subtree:true});
 scan();
 })();
+
+// Chats (sessions) and conversations (topics) have independent lives.
+(function(){
+const $=s=>document.querySelector(s);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+window.wcView='chats';
+
+// current conversation pill + New conversation button above the composer
+const surface=document.querySelector('.composer-surface');
+const bar=el('div',null,'topic-bar');
+const pill=el('span',null,'topic-pill');
+const nb=el('button','New conversation','topic-new');nb.type='button';
+nb.title='Start a new topic. The next question will not use earlier answers as context.';
+bar.append(pill,nb);
+if(surface)surface.before(bar);
+window.wcPill=function(){
+ if(wcNewTopic||!wcTopic){pill.textContent=wcNewTopic?'New conversation: ask your first question':'Conversation: starts with your next question';return}
+ pill.textContent='Conversation: '+(wcTopicTitle||'current topic');
+};
+nb.onclick=()=>{
+ if(typeof asking!=='undefined'&&asking)return;
+ wcTopic=null;wcNewTopic=true;wcTopicTitle='';
+ const thread=$('#thread');
+ if(thread&&thread.querySelector('.message')){const d=document.createElement('div');d.className='topic-divider';d.append(el('span','New conversation'));thread.append(d);d.scrollIntoView({block:'end'})}
+ window.wcPill();$('#question').focus();
+};
+window.wcPill();
+
+// Sidebar tabs
+const tabC=$('#tab-chats'),tabT=$('#tab-topics');
+function setView(v){
+ window.wcView=v;
+ tabC.setAttribute('aria-selected',String(v==='chats'));tabT.setAttribute('aria-selected',String(v==='topics'));
+ $('#history-search').placeholder=v==='chats'?'Search chats':'Search conversations';
+ archive();
+}
+if(tabC&&tabT){tabC.onclick=()=>setView('chats');tabT.onclick=()=>setView('topics')}
+
+function ago(ts){const s=Math.max(0,Date.now()/1000-ts);if(s<3600)return Math.max(1,Math.round(s/60))+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' d ago'}
+
+async function resume(row){
+ if(typeof asking!=='undefined'&&asking)return;
+ const turns=await api('topic-turns?topic='+encodeURIComponent(row.id));
+ document.body.classList.remove('history-open');
+ const thread=$('#thread');thread.replaceChildren();
+ thread.append(topicDivider(row.title));
+ for(const t of turns){message(t.question,'user');renderResult(t.result,null)}
+ wcTopic=row.id;wcNewTopic=false;wcTopicTitle=row.title;
+ $('#mode').textContent=chat?'Saved chat · resumed conversation':'Resumed conversation';
+ window.wcPill();
+}
+
+window.wcTopicsList=async function(){
+ const box=$('#archive');
+ const status=el('p','Loading conversations...','archive-status');box.replaceChildren(status);
+ let rows;try{rows=await api('topics')}catch(e){status.textContent='Could not load conversations. '+e.message;return}
+ const q=$('#history-search').value.toLowerCase();
+ rows=rows.filter(r=>(r.title+' '+r.summary).toLowerCase().includes(q));
+ box.replaceChildren();
+ if(!rows.length){box.append(el('p',q?'No conversations match this search.':'No conversations yet. Each topic you research becomes one.','archive-status'));return}
+ for(const r of rows){
+  const wrap=el('div',null,'archive-row topic-row');
+  if(wcTopic===r.id)wrap.classList.add('active');
+  const b=el('button',r.title,'chat-title');b.type='button';b.onclick=()=>resume(r);
+  const ren=el('button','','topic-rename');ren.type='button';ren.setAttribute('aria-label','Rename conversation');ren.append(icon('rename'));
+  ren.onclick=()=>{b.hidden=true;const inp=document.createElement('input');inp.className='rename-input';inp.value=r.title;inp.maxLength=140;wrap.prepend(inp);inp.focus();inp.select();let done=false;
+   const fin=async save=>{if(done)return;done=true;const t=inp.value.trim();if(save&&t&&t!==r.title){try{await api('rename-topic',{topic:r.id,title:t});if(wcTopic===r.id){wcTopicTitle=t;window.wcPill()}}catch(e){}}window.wcTopicsList()};
+   inp.onkeydown=e=>{if(e.key==='Enter')fin(true);if(e.key==='Escape')fin(false)};inp.onblur=()=>fin(true)};
+  wrap.append(el('span',''),b,ren);
+  const sub=el('small',r.turns+' question'+(r.turns===1?'':'s')+' · '+r.chats+' chat'+(r.chats===1?'':'s')+' · '+ago(r.updated)+(r.summary?' · '+r.summary:''),'chat-sub');
+  wrap.append(sub);box.append(wrap);
+ }
+};
+})();

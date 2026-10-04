@@ -17,3 +17,13 @@
 .archive-row .rename-input{grid-column:2;width:100%;padding:6px 8px;border:1px solid #a69bcc;border-radius:8px;background:var(--paper);color:var(--ink);font-size:14px}
 .archive-row.pinned{background:#62588f12;border-radius:10px}
 .archive-row .pair-previews{grid-column:1/-1}
+.topic-bar{display:flex;align-items:center;gap:10px;justify-content:space-between;max-width:800px;margin:0 auto 6px;padding:0 6px;font-size:12.5px}
+.topic-pill{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.topic-new{flex:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}
+.topic-new:hover{border-color:#a69bcc}
+.topic-divider{display:flex;align-items:center;gap:10px;max-width:800px;margin:18px auto 8px;color:var(--muted);font-size:12px;letter-spacing:.02em}
+.topic-divider:before,.topic-divider:after{content:"";flex:1;height:1px;background:var(--line)}
+.view-tabs{display:flex;gap:4px;margin:2px 0 8px}
+.view-tabs button{flex:1;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:9px;padding:6px 4px;font-size:12.5px;cursor:pointer}
+.view-tabs button[aria-selected="true"]{background:#62588f;color:#fff;border-color:#62588f}
+.topic-row .topic-rename{background:transparent;border:0;cursor:pointer;color:inherit}
