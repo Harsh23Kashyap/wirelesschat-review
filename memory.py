@@ -101,12 +101,15 @@ class Memory:
             c.execute('DELETE FROM turn_gists WHERE turn=?', (turn,))
             c.execute('INSERT INTO turn_gists VALUES(?,?,?,?,?)', (turn, chat, json.dumps(gist), ai, time.time()))
 
-    def load(self, owner, chat):
-        """Returns (summary, [gist,...]) for the last GIST_TURNS live turns. Missing gists are rebuilt extractively."""
-        turns = self.store.turns(owner, chat)
+    def load(self, owner, chat, scope=None, turns=None):
+        """Returns (summary, [gist,...]) for the last GIST_TURNS live turns. Missing gists are rebuilt extractively.
+        scope/turns let a conversation (topic) span several chats; default is the chat itself."""
+        turns = turns if turns is not None else self.store.turns(owner, chat)
+        key = scope or chat
         with self.store.connect() as c:
-            have = {r['turn']: r for r in c.execute('SELECT turn,gist,ai FROM turn_gists WHERE chat=?', (chat,)).fetchall()}
-            row = c.execute('SELECT summary FROM chat_memory WHERE chat=? AND owner=?', (chat, owner)).fetchone()
+            tids = [t['id'] for t in turns]
+            have = {r['turn']: r for r in c.execute('SELECT turn,gist,ai FROM turn_gists WHERE turn IN (%s)' % ','.join('?' * len(tids)), tuple(tids)).fetchall()} if tids else {}
+            row = c.execute('SELECT summary FROM chat_memory WHERE chat=? AND owner=?', (key, owner)).fetchone()
         gists = []
         for t in turns[-GIST_TURNS:]:
             r = have.get(t['id'])
@@ -232,7 +235,7 @@ class Memory:
             lines.append('Papers cited previously: ' + '; '.join(titles)[:500])
         return '\n'.join(lines)[:limit]
 
-    def after_turn(self, owner, chat, turn, question, standalone, result, attachment_name=None, background=True):
+    def after_turn(self, owner, chat, turn, question, standalone, result, attachment_name=None, background=True, scope=None, turns_fn=None):
         if not (enabled() and chat and turn):
             return
         try:
@@ -253,7 +256,7 @@ class Memory:
                         g['entities'] = [str(x)[:60] for x in (out.get('entities') or [])[:20]]
                         g['constraints'] = [str(x)[:120] for x in (out.get('constraints') or [])[:8]]
                         self.save_gist(turn, chat, g, 1)
-                self.refresh_summary(owner, chat)
+                self.refresh_summary(owner, chat, scope, turns_fn)
             except Exception as e:
                 print(json.dumps({'event': 'memory_background_failed', 'kind': type(e).__name__}), flush=True)
         if background:
@@ -261,12 +264,14 @@ class Memory:
         else:
             work()
 
-    def refresh_summary(self, owner, chat):
-        turns = self.store.turns(owner, chat)
+    def refresh_summary(self, owner, chat, scope=None, turns_fn=None):
+        turns = turns_fn() if turns_fn else self.store.turns(owner, chat)
+        key = scope or chat
         older = turns[:-GIST_TURNS]
+        ids = {t['id'] for t in turns}
         with self.store.connect() as c:
-            row = c.execute('SELECT summary,through FROM chat_memory WHERE chat=? AND owner=?', (chat, owner)).fetchone()
-            gmap = {r['turn']: r['gist'] for r in c.execute('SELECT turn,gist FROM turn_gists WHERE chat=?', (chat,)).fetchall()}
+            row = c.execute('SELECT summary,through FROM chat_memory WHERE chat=? AND owner=?', (key, owner)).fetchone()
+            gmap = {r['turn']: r['gist'] for r in c.execute('SELECT turn,gist FROM turn_gists WHERE turn IN (%s)' % ','.join('?' * len(ids)), tuple(ids)).fetchall()} if ids else {}
         summary, through = (row['summary'], row['through']) if row else ('', 0)
         if len(older) <= through:
             return
@@ -288,5 +293,5 @@ class Memory:
             summary = new
             through += 1
         with self.store.connect() as c:
-            c.execute('DELETE FROM chat_memory WHERE chat=?', (chat,))
-            c.execute('INSERT INTO chat_memory VALUES(?,?,?,?,?,?)', (chat, owner, summary, through, time.time(), 2))
+            c.execute('DELETE FROM chat_memory WHERE chat=?', (key,))
+            c.execute('INSERT INTO chat_memory VALUES(?,?,?,?,?,?)', (key, owner, summary, through, time.time(), 2))

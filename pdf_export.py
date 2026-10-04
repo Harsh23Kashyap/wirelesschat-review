@@ -73,6 +73,6 @@ def build_pdf(turns):
      for url in urls:
       target=html.escape(url,quote=True);group.append(Paragraph('<link href="'+target+'" color="#554b92">'+html.escape(url)+'</link>',styles['BodyText']))
      story.append(KeepTogether(group))
- def number(canvas,doc):canvas.setFont('Helvetica',9);canvas.drawRightString(550,24,'WirelessChat by Harsh Kashyap, Shela Wu and Dennis Shasha | Page '+str(doc.page))
+ def number(canvas,doc):canvas.setFont('Helvetica',9);canvas.drawRightString(550,24,'WirelessChat by Harsh Kashyap and Shela Wu, advisor Dennis Shasha | Page '+str(doc.page))
  SimpleDocTemplate(buffer,rightMargin=40,leftMargin=40,topMargin=40,bottomMargin=40).build(story,onFirstPage=number,onLaterPages=number)
  return buffer.getvalue()

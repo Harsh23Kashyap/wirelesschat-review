@@ -8,13 +8,13 @@ import json,os,hashlib,time,threading,uuid,io,base64,html
 from conversation import expand_known_acronyms
 from memory import Memory,enabled as memory_enabled
 from core import Store
-import sidebar
+import sidebar,topics
 from adapters.wireless import WirelessAdapter
 from adapters.runtime import EngineRegistry
 ROOT=Path(__file__).parent
 DB_PATH=os.environ.get('DATABASE_URL') or os.environ.get('WIRELESSCHAT_DB',str(ROOT/'development.sqlite'))
 if not DB_PATH.startswith(('postgres://','postgresql://')):Path(DB_PATH).parent.mkdir(parents=True,exist_ok=True)
-store=Store(DB_PATH);adapter=WirelessAdapter();memory=Memory(store);sidebar.init(store)
+store=Store(DB_PATH);adapter=WirelessAdapter();memory=Memory(store);sidebar.init(store);topics.init(store)
 registry=EngineRegistry();registry.register(adapter)
 def remote(path,token=None,body=None):
  headers={'Content-Type':'application/json'}
@@ -104,7 +104,14 @@ class Handler(SimpleHTTPRequestHandler):
    if u.path=='/api/job':return self.send_json(200,store.job(owner,parse_qs(u.query)['id'][0]))
    if u.path=='/api/usage':return self.send_json(200,{'used':store.generation_count(),'limit':20})
    if u.path=='/api/archive':return self.send_json(200,sidebar.list_chats(store,owner))
-   if u.path=='/api/turns':return self.send_json(200,store.turns(owner,parse_qs(u.query)['chat'][0]))
+   if u.path=='/api/turns':
+    ch=parse_qs(u.query)['chat'][0];store.turns(owner,ch);topics.ensure_chat(store,owner,ch)
+    return self.send_json(200,topics.decorate(store,owner,store.turns(owner,ch)))
+   if u.path=='/api/topics':return self.send_json(200,topics.list_topics(store,owner))
+   if u.path=='/api/topic-turns':
+    tp=parse_qs(u.query)['topic'][0]
+    if not topics.owns(store,owner,tp):raise PermissionError('Conversation unavailable')
+    return self.send_json(200,topics.decorate(store,owner,topics.turns_of(store,owner,tp)))
    self.send_json(404,{'error':'Unknown route'})
   except PermissionError as e:self.send_json(403,{'error':str(e),'auth_required':'Sign in' in str(e)})
   except Exception as e:self.send_json(503,{'error':'Conversations are temporarily unavailable. Please retry.'})
@@ -158,6 +165,7 @@ class Handler(SimpleHTTPRequestHandler):
     return self.send_json(200,{'data':base64.b64encode(build_pdf(store.turns(owner,p['chat']))).decode()})
    if self.path=='/api/cancel-job':return self.send_json(200,store.cancel_job(owner,str(p['job'])))
    if self.path=='/api/pin':sidebar.set_pin(store,owner,p['chat'],bool(p.get('pinned')));return self.send_json(200,{'pinned':bool(p.get('pinned'))})
+   if self.path=='/api/rename-topic':topics.rename(store,owner,p['topic'],p['title']);return self.send_json(200,{'renamed':True})
    if self.path=='/api/rename':store.rename(owner,p['chat'],p['title']);return self.send_json(200,{'renamed':True})
    if self.path=='/api/delete-turn':store.delete_turn(owner,p['chat'],p['turn']);return self.send_json(200,{'deleted':True})
    if self.path=='/api/restore-turn':store.restore_turn(owner,p['chat'],p['turn']);return self.send_json(200,{'restored':True})
@@ -175,8 +183,16 @@ class Handler(SimpleHTTPRequestHandler):
      self.submission=(owner,key)
     q=str(p['question']).strip()
     if not q or len(q)>2000:raise ValueError('Question must be 1-2000 characters')
-    adapter.source_flags(p['sources']);chat=p.get('chat');prior=[]
-    if not p.get('temporary') and chat:prior=store.turns(owner,chat)
+    adapter.source_flags(p['sources']);chat=p.get('chat');prior=[];topic=None
+    if not p.get('temporary'):
+     topic=str(p.get('topic') or '')[:100] or None
+     if topic:topics.check(store,owner,topic)
+     if chat:topics.ensure_chat(store,owner,chat)
+     if not topic and chat and not p.get('new_topic'):
+      last=store.turns(owner,chat)
+      topic=topics.topic_of_turns(store,[t['id'] for t in last]).get(last[-1]['id']) if last else None
+     if not topic:topic=topics.new_id()
+     prior=topics.turns_of(store,owner,topic) if topics.owns(store,owner,topic) else []
     if p.get('temporary'):
      chat=None
      prior=p.get('context',[])
@@ -185,7 +201,7 @@ class Handler(SimpleHTTPRequestHandler):
     if memory_enabled():
      try:
       if p.get('temporary'):summary,gists=memory.from_client(prior,str(p.get('context_summary',''))[:12000])
-      else:summary,gists,_n=memory.load(owner,chat) if chat else ('',[],0)
+      else:summary,gists,_n=memory.load(owner,chat,scope=topic,turns=prior) if prior else ('',[],0)
       sa=memory.standalone(q,summary,gists,p.get('active_lane'))
       if sa['how']=='missing-ref':
        last=next((g for g in reversed(gists) if g.get('refs')),None);nums=sorted({r['n'] for r in last['refs']}) if last else []
@@ -222,22 +238,26 @@ class Handler(SimpleHTTPRequestHandler):
          store.job(owner,job_id,'running',event)
         output=generate(research_q,p['sources'],token,owner,progress,lambda:store.job(owner,job_id)['state']=='cancelled')
         store.complete_research(owner,job_id,q,output,chat,bool(p.get('temporary')),topic_title(q,output))
-        if not p.get('temporary') and used_memory:
-         info=store.job(owner,job_id)['data'];memory.after_turn(owner,info.get('chat'),info.get('turn'),q,standalone,output,(attachment or {}).get('name'))
+        if not p.get('temporary'):
+         info=store.job(owner,job_id)['data']
+         if info.get('turn'):
+          topics.assign(store,owner,info['turn'],topic,q)
+          if used_memory:memory.after_turn(owner,info.get('chat'),info.get('turn'),q,standalone,output,(attachment or {}).get('name'),scope=topic,turns_fn=lambda:topics.turns_of(store,owner,topic))
        except ResearchCancelled:
         print(json.dumps({'event':'research_cancelled','job':job_id}),flush=True)
        except Exception as e:
         store.job(owner,job_id,'error',{'error':'Research could not finish. Please try later.'})
       threading.Thread(target=run_job,daemon=True).start()
-      return self.send_json(200,{'job':job_id,'searched_for':searched_for})
+      return self.send_json(200,{'job':job_id,'searched_for':searched_for,'topic':topic})
      if p.get('stream'):self.begin_stream()
      result=generate(research_q,p['sources'],token,owner,lambda event:self.emit({'type':'progress','data':event}) if getattr(self,'streaming',False) else None)
     if result:
      if not p.get('temporary'):
       chat=chat or store.create(owner,topic_title(q,result));store.append(owner,chat,q,result)
      turn_id=store.turns(owner,chat)[-1]['id'] if chat else None
-     if turn_id and used_memory:memory.after_turn(owner,chat,turn_id,q,standalone,result,(attachment or {}).get('name'))
-     return self.send_json(200,{'chat':chat,'result':result,'turn':turn_id,'searched_for':searched_for})
+     if turn_id and topic:topics.assign(store,owner,turn_id,topic,q)
+     if turn_id and used_memory:memory.after_turn(owner,chat,turn_id,q,standalone,result,(attachment or {}).get('name'),scope=topic,turns_fn=lambda:topics.turns_of(store,owner,topic))
+     return self.send_json(200,{'chat':chat,'result':result,'turn':turn_id,'searched_for':searched_for,'topic':topic})
     acronyms=remote(adapter.acronym_request(research_q),token,{'question':research_q})
     similar=remote(adapter.similarity_request(research_q,p['sources']),token)
     return self.send_json(200,{'acronyms':acronyms,'similar':similar,'generation_disabled':True})
